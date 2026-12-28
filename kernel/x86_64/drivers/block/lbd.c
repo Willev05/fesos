@@ -41,21 +41,19 @@ void lbd_register_drive(lbd_logical_drive_t *logical_drive) {
  * @param buffer A pointer to a SUFFICIENTLY LARGE BUFFER to store the information. IF BUFFER TOO SMALL, DATA CORRUPTION WILL OCCUR.
  * @return 0 on success, error code on error from either this function, or the underlying driver.
  */
-int lbd_read(uint8_t drive_no, uint64_t lba, uint64_t count, void *buffer) {
-    lbd_logical_drive_t *logical_drive = lbd_drives[drive_no];
+int lbd_read(lbd_logical_drive_t *logical_drive, uint64_t lba, uint64_t count, void *buffer) {
+    LOG_D("Processing read request for drive %s.\n", logical_drive->name);
+    //Check if the drive is valid
+    if (!logical_drive) {
+        LOG_E("Invalid drive pointer: %lx.\n", (uint64_t)logical_drive);
+        return -EINVAL;
+    } 
     uint64_t absolute_lba = lba + logical_drive->device_info.start_lba;
 
     //Parent check. If drive has a parent, pass the request upwards.
     if (logical_drive->parent_drive != NULL) {
         return lbd_read(logical_drive->parent_drive->drive_no, absolute_lba, count, buffer);
     }
-
-    LOG_D("Processing read request for drive %u.\n", drive_no);
-    //Check if the no is valid
-    if (!logical_drive) {
-        LOG_E("Invalid drive number: %u.\n", drive_no);
-        return -EINVAL;
-    } 
     //Check if the count is valid
     if (count > logical_drive->device_info.max_sectors_per_transfer) {
         LOG_E("Count too high for drive! Requested read of %lu sectors, while drive supports %lu.\n", count, logical_drive->device_info.max_sectors_per_transfer);
@@ -117,21 +115,19 @@ int lbd_read(uint8_t drive_no, uint64_t lba, uint64_t count, void *buffer) {
  * @param buffer A pointer to a SUFFICIENTLY LARGE BUFFER to read the information from. IF BUFFER TOO SMALL, INVALID DATA WILL BE READ.
  * @return 0 on success, error code on error from either this function, or the underlying driver.
  */
-int lbd_write(uint8_t drive_no, uint64_t lba, uint64_t count, void *buffer) {
-    lbd_logical_drive_t *logical_drive = lbd_drives[drive_no];
+int lbd_write(lbd_logical_drive_t *logical_drive, uint64_t lba, uint64_t count, void *buffer) {
+    LOG_D("Processing write request for drive %s.\n", logical_drive->name);
+    //Check if the drive is valid
+    if (!logical_drive) {
+        LOG_E("Invalid drive pointer: %lx.\n", (uint64_t)logical_drive);
+        return -EINVAL;
+    } 
     uint64_t absolute_lba = lba + logical_drive->device_info.start_lba;
 
     //Parent check. If drive has a parent, pass the request upwards.
     if (logical_drive->parent_drive != NULL) {
         return lbd_write(logical_drive->parent_drive->drive_no, absolute_lba, count, buffer);
     }
-
-    LOG_D("Processing write request for drive %u.\n", drive_no);
-    //Check if the no is valid
-    if (!logical_drive) {
-        LOG_E("Invalid drive number: %u.\n", drive_no);
-        return -EINVAL;
-    } 
     //Check if the count is valid
     if (count > logical_drive->device_info.max_sectors_per_transfer) {
         LOG_E("Count too high for drive! Requested write of %lu sectors, while drive supports %lu.\n", count, logical_drive->device_info.max_sectors_per_transfer);
@@ -144,7 +140,7 @@ int lbd_write(uint8_t drive_no, uint64_t lba, uint64_t count, void *buffer) {
     } 
     //Check if drive even allows writes.
     if (!(logical_drive->device_info.flags & LBD_FLAG_W)) {
-        LOG_E("Write operation not permited on drive %u.\n", drive_no);
+        LOG_E("Write operation not permited on drive %s.\n", logical_drive->name);
         return -EPERM;
     }
 
@@ -193,26 +189,23 @@ int lbd_write(uint8_t drive_no, uint64_t lba, uint64_t count, void *buffer) {
 
 /**
  * @brief The flush function for an lbd drive. Will call flush on the underlying driver if supported.
- * @param drive_no The drive number to flush.
+ * @param logical_drive The drive to flush.
  * @return 0 on success, error code on error from either this function, or the underlying driver.
  */
-int lbd_flush(uint8_t drive_no) {
-    lbd_logical_drive_t *logical_drive = lbd_drives[drive_no];
-
+int lbd_flush(lbd_logical_drive_t *logical_drive) {
+    LOG_D("Processing flush request for drive %s.\n", logical_drive->name);
+    //Check if the drive is valid
+    if (!logical_drive) {
+        LOG_E("Invalid drive pointer: %lx.\n", (uint64_t)logical_drive);
+        return -EINVAL;
+    } 
     //Parent check. If drive has a parent, pass the request upwards.
     if (logical_drive->parent_drive != NULL) {
         return lbd_flush(logical_drive->parent_drive->drive_no);
     }
-
-    LOG_D("Processing flush request for drive %u.\n", drive_no);
-    //Check if the no is valid
-    if (!logical_drive) {
-        LOG_E("Invalid drive number: %u.\n", drive_no);
-        return -EINVAL;
-    } 
     //Check if drive even allows flushes.
     if (!(logical_drive->device_info.flags & LBD_FLAG_F)) {
-        LOG_E("FLush operation not permited on drive %u.\n", drive_no);
+        LOG_E("FLush operation not permited on drive %s.\n", logical_drive->name);
         return -EPERM;
     }
 
