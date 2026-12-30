@@ -39,7 +39,8 @@ typedef struct {
 typedef struct _vfs_node_t {
     avl_node_t avl;
     char name[128];
-    uint32_t inode;
+    uint64_t inode;
+    void *fs_node_data; //Used by fs to identify which partition it belongs too, and hold pointer to data. 
     vfs_node_type_t type;
     uint32_t ref_count;
     struct _vfs_node_t *mountpoint; //Used by everything to point to their mountpoints. A mountpoint stub would point to its own mountpoint here (/mnt/usb0 would point to /) etc.

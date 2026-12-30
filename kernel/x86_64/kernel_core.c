@@ -15,6 +15,7 @@
 #include <kernel/drivers.h>
 #include <kernel/vfs.h>
 #include <drivers/fs/ramfs.h>
+#include <drivers/fs/fs_builtin.h>
 
 uint32_t magic_number = 0xDEADC0DE;
 
@@ -67,6 +68,9 @@ void _start(boot_info *BootInfo) {
     kfree(bf2);
     kfree(page_int);
 
+    //Kernel early FS registry.
+    fs_builtin_init();
+
     //Kernel early driver init.
     pci_driver_t pci_driver;
     //Start by prepping the AHCI driver.
@@ -81,6 +85,7 @@ void _start(boot_info *BootInfo) {
     //Then call the discover to discover PCI devices and bound early drivers.
     pci_discover();
 
+    
     ramfs_init();
     vfs_init(ramfs_get_fs());
 

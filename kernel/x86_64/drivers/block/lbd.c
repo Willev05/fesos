@@ -52,7 +52,7 @@ int lbd_read(lbd_logical_drive_t *logical_drive, uint64_t lba, uint64_t count, v
 
     //Parent check. If drive has a parent, pass the request upwards.
     if (logical_drive->parent_drive != NULL) {
-        return lbd_read(logical_drive->parent_drive->drive_no, absolute_lba, count, buffer);
+        return lbd_read(logical_drive->parent_drive, absolute_lba, count, buffer);
     }
     //Check if the count is valid
     if (count > logical_drive->device_info.max_sectors_per_transfer) {
@@ -126,7 +126,7 @@ int lbd_write(lbd_logical_drive_t *logical_drive, uint64_t lba, uint64_t count, 
 
     //Parent check. If drive has a parent, pass the request upwards.
     if (logical_drive->parent_drive != NULL) {
-        return lbd_write(logical_drive->parent_drive->drive_no, absolute_lba, count, buffer);
+        return lbd_write(logical_drive->parent_drive, absolute_lba, count, buffer);
     }
     //Check if the count is valid
     if (count > logical_drive->device_info.max_sectors_per_transfer) {
@@ -201,7 +201,7 @@ int lbd_flush(lbd_logical_drive_t *logical_drive) {
     } 
     //Parent check. If drive has a parent, pass the request upwards.
     if (logical_drive->parent_drive != NULL) {
-        return lbd_flush(logical_drive->parent_drive->drive_no);
+        return lbd_flush(logical_drive->parent_drive);
     }
     //Check if drive even allows flushes.
     if (!(logical_drive->device_info.flags & LBD_FLAG_F)) {

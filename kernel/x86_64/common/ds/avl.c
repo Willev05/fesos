@@ -78,12 +78,17 @@ void avl_remove(avl_tree_t *tree, avl_node_t *node_to_remove) {
         //This wont be a infinite recursive loop since the successor will not have a left child.
         avl_remove(tree, victim_node);
 
+        //Prepare the node to remove's parent.
+        if (!node_to_remove->parent) tree->root = victim_node;
+        if (node_to_remove->parent->left == node_to_remove) node_to_remove->parent->left = victim_node;
+        else node_to_remove->parent->right = victim_node;
+
         //Now, we simply make the victim take its place by making the to-be-deleted node's parent point to it and it point to the kids.
         victim_node->left = node_to_remove->left;
         victim_node->left->parent = victim_node;
 
         victim_node->right = node_to_remove->right;
-        victim_node->right->parent = victim_node;
+        if (victim_node->right) victim_node->right->parent = victim_node;
 
         victim_node->parent = node_to_remove->parent;
 
@@ -97,7 +102,7 @@ void avl_remove(avl_tree_t *tree, avl_node_t *node_to_remove) {
         child->parent = node_to_remove->parent;
         //If the node to remove has no parents, then the only child becomes root.
         if (!node_to_remove->parent) tree->root = child;
-        if (node_to_remove->parent->left == node_to_remove) node_to_remove->parent->left = child;
+        else if (node_to_remove->parent->left == node_to_remove) node_to_remove->parent->left = child;
         else node_to_remove->parent->right = child;
         node_to_update = node_to_remove->parent;
     }

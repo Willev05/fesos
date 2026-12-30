@@ -7,6 +7,7 @@
 #include <common/logging.h>
 #include <drivers/fs/fs.h>
 #include <memory/kmalloc.h>
+#include <common/stdstr.h>
 
 typedef struct {
     uint32_t total_inodes;
@@ -71,10 +72,50 @@ typedef struct {
     uint32_t orphan_inode_head; //Head of orphan inode list 
 } __attribute__((packed)) superblock_t;
 
-int ext2_probe(lbd_logical_drive_t *drive) {
+static int ext2_probe(lbd_logical_drive_t *drive);
+
+/**
+ * @brief Initialize the ext2 and registers it with the fs registry.
+ */
+void ext2_init() {
+    //Create new fs driver.
+    fs_driver_t *fs_driver = (fs_driver_t *)kmalloc(sizeof(fs_driver_t));
+    if (!fs_driver) {
+        LOG_E("Could not init ext2 due to malloc error.\n");
+        return;
+    }
+    str_ncpy("ext2", fs_driver->name, 5);
+    fs_driver->operations = NULL;
+    fs_driver->probe = ext2_probe;
+    fs_driver_register(fs_driver);
+}
+
+/**
+ * @brief Probe the drive for ext2 partition.
+ * @param drive A pointer to the logical drive to probe.
+ * @return 0 if false (not ext2) and 1 if true (is ext2).
+ */
+static int ext2_probe(lbd_logical_drive_t *drive) {
     uint32_t sector_size = drive->device_info.logical_sector_size_bytes;
     //We need to figure out how many sectors to copy, and what address to start at. 
     //Superblock will start at byte 1024 from the start, and be 1024 bytes long. start_LBA can represent both LBA and sector count.
     uint32_t start_LBA = 1024 / sector_size;
     superblock_t *superblock = (superblock_t*)kmalloc(1024);
+
+    if (!superblock) {
+        LOG_E("kmalloc error when allocating for superblock. Cannot probe for ext2.\n");
+    }
+
+    int read_ret = lbd_read(drive, start_LBA, start_LBA, superblock);
+    if (read_ret) {
+        LOG_E("Read error. Cannot read superblock. Cannot probe for ext2.\n");
+        goto cleanup;
+    }
+
+    if (superblock->ext2_sig == 0xef53) return 1;
+    else return 0;
+
+cleanup:
+    kfree(superblock);
+    return 0;
 }

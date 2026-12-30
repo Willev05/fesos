@@ -2,11 +2,12 @@
 /* Copyright (C) 2026 William Lévesque */
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #define CURRENT_LOG_SYS LOG_SYS_FS
-#define CURRENT_LOG_NAME "fs registry"
+#define CURRENT_LOG_NAME "fs_registry"
 
 #include <drivers/fs/fs.h>
 #include <kernel/errno.h>
 #include <common/logging.h>
+#include <common/stdstr.h>
 
 fs_driver_registry_t fs_driver_registry;
 
@@ -34,3 +35,15 @@ int fs_driver_register(fs_driver_t *driver) {
     return 0;
 }
 
+/**
+ * @brief Probe the drive with every fs we know. If found, write its name as a hint to drive->model_string.
+ */
+void fs_probe(lbd_logical_drive_t *logical_drive) {
+    for (int i = 0; i < fs_driver_registry.count; i++) {
+        if (fs_driver_registry.drivers[i]->probe(logical_drive)) {
+            LOG_I("Probe found file system %s match for partition name %s.\n", fs_driver_registry.drivers[i]->name, logical_drive->name);
+            str_ncpy(fs_driver_registry.drivers[i]->name, logical_drive->model_string, str_len(fs_driver_registry.drivers[i]->name));
+            break;
+        } 
+    }
+}

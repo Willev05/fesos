@@ -9,6 +9,7 @@
 #include <memory/kmalloc.h>
 #include <common/logging.h>
 #include <common/stdstr.h>
+#include <drivers/fs/fs.h>
 
 static disk_partition_t *partitions[PARTITION_ARRAY_SIZE];
 
@@ -24,7 +25,7 @@ void partman_parse_drive(lbd_logical_drive_t *drive) {
 
     //To begin, we will read in the first sector at LBA 0. We want to check the first partition entry, which should be protective GPT partition.
     volatile mbr_partition_table_t *mbr_table = (volatile mbr_partition_table_t*)kmalloc(logical_sector_size);
-    int lbd_read_return = lbd_read(drive->drive_no, 0, 1, mbr_table);
+    int lbd_read_return = lbd_read(drive, 0, 1, mbr_table);
     if (lbd_read_return != 0) {
         LOG_E("Could not parse disk %s: LBD read error. Check logs.\n", drive->name);
         goto cleanup;
@@ -37,7 +38,7 @@ void partman_parse_drive(lbd_logical_drive_t *drive) {
     //Now, we know this is protective, so we will check the LBA 1 for the header.
     //Reuse the allocated memory, since we dont need the MBR anymore.
     volatile gpt_header_t *gpt_header = (volatile gpt_header_t*)mbr_table;
-    lbd_read_return = lbd_read(drive->drive_no, 1, 1, gpt_header);
+    lbd_read_return = lbd_read(drive, 1, 1, gpt_header);
     if (lbd_read_return != 0) {
         LOG_E("Could not parse disk %s: LBD read error. Check logs.\n", drive->name);
         goto cleanup;
@@ -52,7 +53,7 @@ void partman_parse_drive(lbd_logical_drive_t *drive) {
 
     //We start parsing the partition entry array.
     volatile gpt_partition_entry_t *partition_entry_ptr = (volatile gpt_partition_entry_t*)kmalloc(gpt_header->partition_entry_size * gpt_header->partition_entry_count);
-    lbd_read(drive->drive_no, gpt_header->partition_entry_lba, gpt_header->partition_entry_size * gpt_header->partition_entry_count / drive->device_info.logical_sector_size_bytes, partition_entry_ptr);
+    lbd_read(drive, gpt_header->partition_entry_lba, gpt_header->partition_entry_size * gpt_header->partition_entry_count / drive->device_info.logical_sector_size_bytes, partition_entry_ptr);
 
     //Loop through them.
     volatile gpt_partition_entry_t *gpt_partition_entry_current = partition_entry_ptr;
@@ -77,6 +78,7 @@ void partman_parse_drive(lbd_logical_drive_t *drive) {
             gpt_utf16_to_ascii(gpt_partition_entry_current->partition_name, partition_drive->name, sizeof(partition_drive->name));
         
             lbd_register_drive(partition_drive);
+            fs_probe(partition_drive);
         }
         
         //Next partition entry code.
